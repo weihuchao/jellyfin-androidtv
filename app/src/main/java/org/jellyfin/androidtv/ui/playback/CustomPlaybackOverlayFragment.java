@@ -402,7 +402,11 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
             } else if (mGuideVisible) {
                 hideGuide();
             } else {
-                closePlayer();
+                // Ask before leaving the playback, the back key cancels the dialog
+                new AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.lbl_exit_playback)
+                        .setPositiveButton(R.string.lbl_exit, (dialog, which) -> closePlayer())
+                        .show();
             }
         }
     };
