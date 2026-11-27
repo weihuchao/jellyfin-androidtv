@@ -10,6 +10,10 @@ class VideoSpeedController(
 		SPEED_1_50(speed = 1.50f),
 		SPEED_1_75(speed = 1.75f),
 		SPEED_2_00(speed = 2.0f),
+		SPEED_2_25(speed = 2.25f),
+		SPEED_2_50(speed = 2.50f),
+		SPEED_2_75(speed = 2.75f),
+		SPEED_3_00(speed = 3.0f),
 	}
 
 	companion object {
