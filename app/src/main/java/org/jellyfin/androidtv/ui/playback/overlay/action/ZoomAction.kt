@@ -29,20 +29,25 @@ class ZoomAction(
 	) {
 		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		dismissPopup()
+		// A dismissal that is not a selection comes from the back key and cancels the whole menu
+		var dismissedBySelection = false
 		popup = popupMenu(context, view, Gravity.END) {
 			item(context.getString(R.string.lbl_fit)) {
+				dismissedBySelection = true
 				playbackController.setZoom(ZoomMode.FIT)
 			}.apply {
 				isChecked = playbackController.zoomMode == ZoomMode.FIT
 			}
 
 			item(context.getString(R.string.lbl_auto_crop)) {
+				dismissedBySelection = true
 				playbackController.setZoom(ZoomMode.AUTO_CROP)
 			}.apply {
 				isChecked = playbackController.zoomMode == ZoomMode.AUTO_CROP
 			}
 
 			item(context.getString(R.string.lbl_stretch)) {
+				dismissedBySelection = true
 				playbackController.setZoom(ZoomMode.STRETCH)
 			}.apply {
 				isChecked = playbackController.zoomMode == ZoomMode.STRETCH
@@ -52,6 +57,7 @@ class ZoomAction(
 		popup?.setOnDismissListener {
 			videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 			popup = null
+			if (!dismissedBySelection) videoPlayerAdapter.leanbackOverlayFragment.hideOverlay()
 		}
 		popup?.show()
 	}

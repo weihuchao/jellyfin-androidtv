@@ -43,6 +43,8 @@ class PlaybackSpeedAction(
 		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		dismissPopup()
 
+		// A dismissal that is not a selection comes from the back key and cancels the whole menu
+		var dismissedBySelection = false
 		val selectedIndex = speeds.indexOf(speedController.currentSpeed).coerceAtLeast(0)
 		val labels = speeds.map { String.format(Locale.US, "%.2fx", it.speed) }
 
@@ -55,12 +57,14 @@ class PlaybackSpeedAction(
 		listPopup.setModal(true)
 		listPopup.setAdapter(SpeedAdapter(context, labels, selectedIndex))
 		listPopup.setOnItemClickListener { _, _, position, _ ->
+			dismissedBySelection = true
 			speedController.currentSpeed = speeds[position]
 			listPopup.dismiss()
 		}
 		listPopup.setOnDismissListener {
 			videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 			popup = null
+			if (!dismissedBySelection) videoPlayerAdapter.leanbackOverlayFragment.hideOverlay()
 		}
 
 		popup = listPopup

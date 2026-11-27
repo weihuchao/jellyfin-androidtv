@@ -34,6 +34,8 @@ class SelectQualityAction(
 	) {
 		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		dismissPopup()
+		// A dismissal that is not a selection comes from the back key and cancels the whole menu
+		var dismissedBySelection = false
 		popup = PopupMenu(context, view, Gravity.END).apply {
 			qualityProfiles.values.forEachIndexed { i, selected ->
 				menu.add(0, i, i, selected)
@@ -50,8 +52,10 @@ class SelectQualityAction(
 			setOnDismissListener {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null
+				if (!dismissedBySelection) videoPlayerAdapter.leanbackOverlayFragment.hideOverlay()
 			}
 			setOnMenuItemClickListener { menuItem ->
+				dismissedBySelection = true
 				qualityController.currentQuality = qualityProfiles.keys.elementAt(menuItem.itemId)
 				playbackController.refreshStream()
 				dismiss()

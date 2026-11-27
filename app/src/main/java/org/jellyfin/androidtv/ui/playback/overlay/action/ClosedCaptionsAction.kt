@@ -37,6 +37,8 @@ class ClosedCaptionsAction(
 
 		videoPlayerAdapter.leanbackOverlayFragment.setFading(false)
 		removePopup()
+		// A dismissal that is not a selection comes from the back key and cancels the whole menu
+		var dismissedBySelection = false
 		popup = PopupMenu(context, view, Gravity.END).apply {
 			with(menu) {
 				var order = 0
@@ -57,8 +59,10 @@ class ClosedCaptionsAction(
 			setOnDismissListener {
 				videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 				popup = null
+				if (!dismissedBySelection) videoPlayerAdapter.leanbackOverlayFragment.hideOverlay()
 			}
 			setOnMenuItemClickListener { item ->
+				dismissedBySelection = true
 				playbackController.setSubtitleIndex(item.itemId)
 				true
 			}
