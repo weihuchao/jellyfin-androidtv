@@ -38,6 +38,9 @@ class BackgroundService(
 	companion object {
 		val SLIDESHOW_DURATION = 30.seconds
 		val TRANSITION_DURATION = 800.milliseconds
+		// Wait for the selection to settle before loading backgrounds, navigating quickly
+		// must not start a load for every passed item
+		val LOAD_DELAY = 400.milliseconds
 	}
 
 	// Async
@@ -45,6 +48,10 @@ class BackgroundService(
 	private var loadBackgroundsJob: Job? = null
 	private var updateBackgroundTimerJob: Job? = null
 	private var lastBackgroundTimerUpdate = 0L
+
+	// Backdrops fill the whole screen, load them screen sized and let the server do the scaling
+	private val displayWidth = context.resources.displayMetrics.widthPixels
+	private val displayHeight = context.resources.displayMetrics.heightPixels
 
 	// Current background data
 	private var _backgrounds = emptyList<ImageBitmap>()
@@ -69,9 +76,9 @@ class BackgroundService(
 		// Enable blur for backdrops
 		_blurBackground.value = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR
 
-		// Get all backdrop urls
+		// Get all backdrop urls, screen sized
 		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
-			.map { it.getUrl(api) }
+			.map { it.getUrl(api, maxWidth = displayWidth, maxHeight = displayHeight) }
 			.toSet()
 
 		loadBackgrounds(backdropUrls)
@@ -108,6 +115,8 @@ class BackgroundService(
 		// Cancel current loading job
 		loadBackgroundsJob?.cancel()
 		loadBackgroundsJob = scope.launch(Dispatchers.IO) {
+			// Settle the selection first, a new selection cancels this job during the delay
+			delay(LOAD_DELAY)
 			_backgrounds = backdropUrls.mapNotNull { url ->
 				imageLoader.execute(
 					request = ImageRequest.Builder(context).data(url).build()
