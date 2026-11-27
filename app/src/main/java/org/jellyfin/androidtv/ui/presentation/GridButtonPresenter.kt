@@ -16,13 +16,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.leanback.widget.Presenter
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.composable.flowingFocusBorder
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 
 class GridButtonPresenter @JvmOverloads constructor(
@@ -47,10 +51,20 @@ class GridButtonPresenter @JvmOverloads constructor(
 	inner class ViewHolder(
 		private val composeView: ComposeView,
 	) : Presenter.ViewHolder(ComposeViewWrapper(composeView)) {
+		private val focused = MutableStateFlow(false)
+
+		init {
+			// The wrapper receives the focus, its descendants are blocked from it
+			view.setOnFocusChangeListener { _, hasFocus -> focused.value = hasFocus }
+		}
+
 		fun bind(value: GridButton) = composeView.setContent {
+			val isFocused by focused.collectAsState()
+
 			Box(
 				modifier = Modifier
 					.width(width.dp)
+					.flowingFocusBorder(isFocused, RoundedCornerShape(4.dp))
 					.clip(RoundedCornerShape(4.dp))
 					.background(colorResource(R.color.button_default_normal_background))
 			) {
