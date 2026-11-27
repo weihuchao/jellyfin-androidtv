@@ -18,6 +18,30 @@ class NextUpDecisionTests : FunSpec({
 		NextUpDecision.timeoutAction(7000) shouldBe NextUpTimeoutAction.COUNTDOWN
 	}
 
+	test("NextUpDecision puts the slider on the first step when the timer is disabled") {
+		NextUpDecision.timeoutToSliderPosition(NEXTUP_TIMER_DISABLED) shouldBe -1f
+	}
+
+	test("NextUpDecision puts the slider on the second step when there is no wait") {
+		NextUpDecision.timeoutToSliderPosition(NEXTUP_TIMER_NO_WAIT) shouldBe 0f
+	}
+
+	test("NextUpDecision puts the slider on the seconds of the timeout") {
+		NextUpDecision.timeoutToSliderPosition(5000) shouldBe 5f
+	}
+
+	test("NextUpDecision disables the timer on the first slider step") {
+		NextUpDecision.sliderPositionToTimeout(-1f) shouldBe NEXTUP_TIMER_DISABLED
+	}
+
+	test("NextUpDecision does not wait on the second slider step") {
+		NextUpDecision.sliderPositionToTimeout(0f) shouldBe NEXTUP_TIMER_NO_WAIT
+	}
+
+	test("NextUpDecision uses the seconds of the slider step as the timeout") {
+		NextUpDecision.sliderPositionToTimeout(5f) shouldBe 5000
+	}
+
 	test("NextUpDecision shows the still watching screen first") {
 		NextUpDecision.nextItemAction(
 			stillWatchingEnabled = true,

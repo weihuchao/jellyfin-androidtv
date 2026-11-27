@@ -32,7 +32,6 @@ import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.design.Tokens
 import org.koin.compose.koinInject
-import kotlin.math.roundToInt
 
 @Composable
 fun SettingsPlaybackNextUpScreen() {
@@ -88,14 +87,14 @@ fun SettingsPlaybackNextUpScreen() {
 							.height(4.dp)
 							.weight(1f),
 						interactionSource = interactionSource,
-						// -1 is "wait forever", 0 is "play right away", the rest is 0 - 30 seconds
-						// with 1 second increment
-						min = -1_000f,
-						max = 30_000f,
-						markers = listOf(UserPreferences.nextUpTimeout.defaultValue.toFloat()),
-						stepForward = 1_000f,
-						value = nextUpTimeout.toFloat(),
-						onValueChange = { nextUpTimeout = it.roundToInt() }
+						// The slider is in seconds, the first step is "wait forever" (-1),
+						// the second one is "play right away" (0), the rest is 1 - 30 seconds
+						min = -1f,
+						max = 30f,
+						markers = listOf(0f),
+						stepForward = 1f,
+						value = NextUpDecision.timeoutToSliderPosition(nextUpTimeout),
+						onValueChange = { nextUpTimeout = NextUpDecision.sliderPositionToTimeout(it) }
 					)
 
 					Spacer(Modifier.width(Tokens.Space.spaceSm))
