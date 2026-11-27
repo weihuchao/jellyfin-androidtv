@@ -402,14 +402,22 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
             } else if (mGuideVisible) {
                 hideGuide();
             } else {
-                // Ask before leaving the playback, the back key cancels the dialog
-                new AlertDialog.Builder(requireContext())
-                        .setTitle(R.string.lbl_exit_playback)
-                        .setPositiveButton(R.string.lbl_exit, (dialog, which) -> closePlayer())
-                        .show();
+                showExitConfirmation();
             }
         }
     };
+
+    private boolean mExitConfirmationVisible = false;
+
+    private void showExitConfirmation() {
+        mExitConfirmationVisible = true;
+        binding.exitConfirmation.setVisibility(View.VISIBLE);
+    }
+
+    private void hideExitConfirmation() {
+        mExitConfirmationVisible = false;
+        binding.exitConfirmation.setVisibility(View.GONE);
+    }
 
     @Override
     public boolean onKey(View v, int keyCode, KeyEvent event) {
@@ -487,6 +495,23 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private View.OnKeyListener keyListener = new View.OnKeyListener() {
         @Override
         public boolean onKey(View v, int keyCode, KeyEvent event) {
+            // While the exit confirmation is showing it swallows every key: the back key cancels
+            // the confirmation, the center key confirms and leaves the playback. Actions run on
+            // the key up, the down that opened the confirmation must not cancel it right away.
+            if (mExitConfirmationVisible) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    // Keep the playback controls from appearing on top of the confirmation
+                    leanbackOverlayFragment.setShouldShowOverlay(false);
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                        hideExitConfirmation();
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                        hideExitConfirmation();
+                        closePlayer();
+                    }
+                }
+                return true;
+            }
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 // The center key press that showed the controls must not activate the focused action
                 if (mSwallowNextCenterKeyUp) {
