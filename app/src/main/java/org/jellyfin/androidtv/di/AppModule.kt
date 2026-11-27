@@ -11,6 +11,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.Logger
+import kotlinx.coroutines.Dispatchers
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -127,6 +128,11 @@ val appModule = module {
 		ImageLoader.Builder(androidContext()).apply {
 			serviceLoaderEnabled(false)
 			logger(CoilTimberLogger(if (BuildConfig.DEBUG) Logger.Level.Warn else Logger.Level.Error))
+
+			// Fast networks deliver many images at once, unlimited fetching and decoding would
+			// occupy every core and starve the main thread on weaker devices
+			fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(4))
+			decoderCoroutineContext(Dispatchers.Default.limitedParallelism(2))
 
 			components {
 				add(get<NetworkFetcher.Factory>())
