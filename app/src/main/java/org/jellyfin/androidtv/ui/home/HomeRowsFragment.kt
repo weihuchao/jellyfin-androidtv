@@ -82,10 +82,27 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	private var currentItem: BaseRowItem? = null
 	private var currentRow: ListRow? = null
 	private var justLoaded = true
+	// The continue watching row to select on the first display, waiting for the view
+	private var pendingResumeRowIndex: Int? = null
+
 
 	// Special rows
 	private val notificationsRow by lazy { NotificationsHomeFragmentRow(lifecycleScope, notificationsRepository) }
 	private val nowPlaying by lazy { HomeFragmentNowPlayingRow(lifecycleScope, playbackManager, mediaManager) }
+
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+
+		selectPendingResumeRow()
+	}
+
+	private fun selectPendingResumeRow() {
+		val index = pendingResumeRowIndex ?: return
+		if (view == null) return
+
+		pendingResumeRowIndex = null
+		setSelectedPosition(index, false)
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -132,6 +149,15 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				notificationsRow.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
 				nowPlaying.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
 				for (row in rows) row.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
+
+				// Land on the continue watching row so its newest item is selected by default,
+				// the resume query returns the most recently watched item first
+				@Suppress("UNCHECKED_CAST")
+				val initialRowsAdapter = adapter as MutableObjectAdapter<Row>
+				pendingResumeRowIndex = (0 until initialRowsAdapter.size()).firstOrNull { i ->
+					((initialRowsAdapter.get(i) as? ListRow)?.adapter as? ItemRowAdapter)?.queryType == QueryType.Resume
+				}
+				selectPendingResumeRow()
 
 				// Wire up Live TV sibling rows so the On Now row removes the buttons row when empty
 				@Suppress("UNCHECKED_CAST")
