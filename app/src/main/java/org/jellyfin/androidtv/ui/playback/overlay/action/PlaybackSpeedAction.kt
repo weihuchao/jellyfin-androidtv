@@ -6,8 +6,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.CheckedTextView
-import android.widget.ListPopupWindow
-import android.widget.ListView
+import android.widget.AbsListView
+import android.widget.GridView
+import android.widget.PopupWindow
+import androidx.appcompat.content.res.AppCompatResources
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.playback.PlaybackController
 import org.jellyfin.androidtv.ui.playback.VideoSpeedController
@@ -22,7 +24,7 @@ class PlaybackSpeedAction(
 ) : CustomAction(context, customPlaybackTransportControlGlue) {
 	private val speedController = VideoSpeedController(playbackController)
 	private val speeds = VideoSpeedController.SpeedSteps.entries.toTypedArray()
-	private var popup: ListPopupWindow? = null
+	private var popup: PopupWindow? = null
 
 	init {
 		initializeWithIcon(R.drawable.ic_playback_speed)
@@ -30,10 +32,10 @@ class PlaybackSpeedAction(
 
 
 	private companion object {
-		// Enough room for the radio button and the speed label
-		const val MENU_WIDTH_DP = 120
+		// Enough room for the radio button and the speed label in each column
+		const val COLUMN_WIDTH_DP = 120
+		const val COLUMN_COUNT = 3
 	}
-
 	override fun handleClickAction(
 		playbackController: PlaybackController,
 		videoPlayerAdapter: VideoPlayerAdapter,
@@ -48,36 +50,40 @@ class PlaybackSpeedAction(
 		val selectedIndex = speeds.indexOf(speedController.currentSpeed).coerceAtLeast(0)
 		val labels = speeds.map { String.format(Locale.US, "%.2fx", it.speed) }
 
-		val listPopup = ListPopupWindow(context)
-		listPopup.anchorView = view
-		listPopup.setDropDownGravity(Gravity.END)
-		// The radio button of the single choice layout is wide, give the popup enough room for the label
-		listPopup.setContentWidth((MENU_WIDTH_DP * context.resources.displayMetrics.density).toInt())
-		// Make the popup focusable, otherwise the remote control events stay on the playback screen
-		listPopup.setModal(true)
-		listPopup.setAdapter(SpeedAdapter(context, labels, selectedIndex))
-		listPopup.setOnItemClickListener { _, _, position, _ ->
+		val gridView = GridView(context).apply {
+			numColumns = COLUMN_COUNT
+			adapter = SpeedAdapter(context, labels, selectedIndex)
+			choiceMode = AbsListView.CHOICE_MODE_SINGLE
+		}
+		val speedPopup = PopupWindow(
+			gridView,
+			// The radio button of the single choice layout is wide, give each column enough room
+			(COLUMN_WIDTH_DP * COLUMN_COUNT * context.resources.displayMetrics.density).toInt(),
+			ViewGroup.LayoutParams.WRAP_CONTENT,
+			// Focusable, otherwise the remote control events stay on the playback screen
+			true
+		)
+		// A background is required for the back key and outside touches to dismiss the popup
+		speedPopup.setBackgroundDrawable(AppCompatResources.getDrawable(context, R.drawable.popup_menu_back))
+
+		gridView.setOnItemClickListener { _, _, position, _ ->
 			dismissedBySelection = true
 			speedController.currentSpeed = speeds[position]
-			listPopup.dismiss()
+			speedPopup.dismiss()
 		}
-		listPopup.setOnDismissListener {
+		speedPopup.setOnDismissListener {
 			videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
 			popup = null
 			if (!dismissedBySelection) videoPlayerAdapter.leanbackOverlayFragment.hideOverlay()
 		}
 
-		popup = listPopup
-		listPopup.show()
+		popup = speedPopup
+		speedPopup.showAsDropDown(view, 0, 0, Gravity.END)
 
 		// Open the menu on the currently selected speed: check it, scroll it into view and focus it
-		listPopup.listView?.apply {
-			choiceMode = ListView.CHOICE_MODE_SINGLE
-			setItemChecked(selectedIndex, true)
-			setSelection(selectedIndex)
-		}
-		listPopup.setSelection(selectedIndex)
-		view.post { listPopup.setSelection(selectedIndex) }
+		gridView.setItemChecked(selectedIndex, true)
+		gridView.setSelection(selectedIndex)
+		view.post { gridView.requestFocus() }
 	}
 
 	fun dismissPopup() {
