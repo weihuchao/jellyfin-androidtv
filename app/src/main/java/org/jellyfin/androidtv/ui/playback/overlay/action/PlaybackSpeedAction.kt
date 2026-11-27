@@ -75,6 +75,8 @@ class PlaybackSpeedAction(
 			dismissedBySelection = true
 			speedController.currentSpeed = displaySpeeds[position]
 			speedPopup.dismiss()
+			// A chosen speed applies right away and closes the whole settings menu
+			videoPlayerAdapter.leanbackOverlayFragment.hideOverlay()
 		}
 		speedPopup.setOnDismissListener {
 			videoPlayerAdapter.leanbackOverlayFragment.setFading(true)
