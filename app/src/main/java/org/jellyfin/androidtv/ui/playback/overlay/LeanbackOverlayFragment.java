@@ -24,6 +24,8 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     private CustomPlaybackTransportControlGlue playerGlue;
     private VideoPlayerAdapter playerAdapter;
     private boolean shouldShowOverlay = true;
+    // Set while a popup menu is open, the controls must not fade out under the popup
+    private boolean popupMenuOpen = false;
     private Lazy<PlaybackControllerContainer> playbackControllerContainer = inject(PlaybackControllerContainer.class);
     private final Lazy<UserSettingPreferences> userSettingPreferences = inject(UserSettingPreferences.class);
     private Lazy<ImageLoader> imageLoader = inject(ImageLoader.class);
@@ -101,9 +103,21 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     }
 
     public void setFading(boolean fadingEnabled) {
+        popupMenuOpen = !fadingEnabled;
         // Keep the controls visible while a popup menu is open
         setControlsOverlayAutoHideEnabled(fadingEnabled);
         playerAdapter.getMasterOverlayFragment().setFadingEnabled(fadingEnabled);
+    }
+
+    /**
+     * The transport glue re-enables auto hide on every play state update, which comes in about
+     * once per second. While a popup menu is open that must not override the suppression,
+     * otherwise the controls fade out under the popup after the timeout.
+     */
+    @Override
+    public void setControlsOverlayAutoHideEnabled(boolean enabled) {
+        if (enabled && popupMenuOpen) return;
+        super.setControlsOverlayAutoHideEnabled(enabled);
     }
 
     public void mediaInfoChanged() {
