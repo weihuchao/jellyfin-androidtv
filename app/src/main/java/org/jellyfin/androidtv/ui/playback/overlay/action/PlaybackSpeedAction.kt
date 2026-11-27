@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback.overlay.action
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -47,8 +48,12 @@ class PlaybackSpeedAction(
 
 		// A dismissal that is not a selection comes from the back key and cancels the whole menu
 		var dismissedBySelection = false
-		val selectedIndex = speeds.indexOf(speedController.currentSpeed).coerceAtLeast(0)
-		val labels = speeds.map { String.format(Locale.US, "%.2fx", it.speed) }
+		// The grid fills row by row, so list the speeds column by column to keep them
+		// ascending from top to bottom in each column
+		val rowCount = (speeds.size + COLUMN_COUNT - 1) / COLUMN_COUNT
+		val displaySpeeds = List(speeds.size) { speeds[(it % COLUMN_COUNT) * rowCount + it / COLUMN_COUNT] }
+		val selectedIndex = displaySpeeds.indexOf(speedController.currentSpeed).coerceAtLeast(0)
+		val labels = displaySpeeds.map { String.format(Locale.US, "%.2fx", it.speed) }
 
 		val gridView = GridView(context).apply {
 			numColumns = COLUMN_COUNT
@@ -68,7 +73,7 @@ class PlaybackSpeedAction(
 
 		gridView.setOnItemClickListener { _, _, position, _ ->
 			dismissedBySelection = true
-			speedController.currentSpeed = speeds[position]
+			speedController.currentSpeed = displaySpeeds[position]
 			speedPopup.dismiss()
 		}
 		speedPopup.setOnDismissListener {
@@ -78,7 +83,15 @@ class PlaybackSpeedAction(
 		}
 
 		popup = speedPopup
-		speedPopup.showAsDropDown(view, 0, 0, Gravity.END)
+		// Open above the button, opening downward would cover the progress bar
+		val backgroundPadding = Rect()
+		speedPopup.background?.getPadding(backgroundPadding)
+		gridView.measure(
+			View.MeasureSpec.makeMeasureSpec(speedPopup.width, View.MeasureSpec.EXACTLY),
+			View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+		)
+		val popupHeight = gridView.measuredHeight + backgroundPadding.top + backgroundPadding.bottom
+		speedPopup.showAsDropDown(view, 0, -view.height - popupHeight, Gravity.END)
 
 		// Open the menu on the currently selected speed: check it, scroll it into view and focus it
 		gridView.setItemChecked(selectedIndex, true)
