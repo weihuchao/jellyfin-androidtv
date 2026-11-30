@@ -51,6 +51,7 @@ import org.jellyfin.androidtv.ui.presentation.CardPresenter
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
 import org.jellyfin.androidtv.ui.presentation.PositionableListRowPresenter
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.apiclient.EmptyResponse
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.sockets.subscribe
@@ -82,8 +83,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	private var currentItem: BaseRowItem? = null
 	private var currentRow: ListRow? = null
 	private var justLoaded = true
-	// The continue watching row to select on the first display, waiting for the view
-	private var pendingResumeRowIndex: Int? = null
+	// The continue watching row to select on the first display, waiting for its data and the view
+	private var pendingResumeRow: ListRow? = null
 
 
 	// Special rows
@@ -93,14 +94,29 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
 
-		selectPendingResumeRow()
+		// A key press means the user took over the selection, cancel the default selection
+		verticalGridView?.setOnKeyInterceptListener { event ->
+			if (event.action == KeyEvent.ACTION_DOWN) pendingResumeRow = null
+			false
+		}
+
+		trySelectResumeRow()
 	}
 
-	private fun selectPendingResumeRow() {
-		val index = pendingResumeRowIndex ?: return
+	private fun trySelectResumeRow() {
+		val row = pendingResumeRow ?: return
 		if (view == null) return
 
-		pendingResumeRowIndex = null
+		@Suppress("UNCHECKED_CAST")
+		val rowsAdapter = adapter as? MutableObjectAdapter<Row> ?: return
+		// The row removes itself when there is nothing to continue watching
+		val index = (0 until rowsAdapter.size()).indexOfFirst { rowsAdapter.get(it) === row }
+		if (index == -1) {
+			pendingResumeRow = null
+			return
+		}
+
+		pendingResumeRow = null
 		setSelectedPosition(index, false)
 	}
 
@@ -150,14 +166,25 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				nowPlaying.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
 				for (row in rows) row.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
 
-				// Land on the continue watching row so its newest item is selected by default,
-				// the resume query returns the most recently watched item first
+				// Land on the continue watching row once its data arrived, so its newest item is
+				// selected by default. The resume query returns the most recently watched item
+				// first. Selecting before the data arrives leaves the row in a half-loaded
+				// selection state.
 				@Suppress("UNCHECKED_CAST")
 				val initialRowsAdapter = adapter as MutableObjectAdapter<Row>
-				pendingResumeRowIndex = (0 until initialRowsAdapter.size()).firstOrNull { i ->
-					((initialRowsAdapter.get(i) as? ListRow)?.adapter as? ItemRowAdapter)?.queryType == QueryType.Resume
+				val resumeRow = (0 until initialRowsAdapter.size())
+					.mapNotNull { initialRowsAdapter.get(it) as? ListRow }
+					.firstOrNull { (it.adapter as? ItemRowAdapter)?.queryType == QueryType.Resume }
+				if (resumeRow != null) {
+					pendingResumeRow = resumeRow
+					(resumeRow.adapter as ItemRowAdapter).setRetrieveFinishedListener(object : EmptyResponse(lifecycle) {
+						override fun onResponse() {
+							// No selection when the screen was left before the data arrived
+							if (isActive) trySelectResumeRow()
+							else pendingResumeRow = null
+						}
+					})
 				}
-				selectPendingResumeRow()
 
 				// Wire up Live TV sibling rows so the On Now row removes the buttons row when empty
 				@Suppress("UNCHECKED_CAST")
