@@ -13,6 +13,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -108,7 +109,12 @@ class MainActivity : FragmentActivity() {
 	override fun onStop() {
 		super.onStop()
 
-		workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
+		// Delay the channel update so it cannot compete with the next app start
+		workManager.enqueue(
+			OneTimeWorkRequestBuilder<LeanbackChannelWorker>()
+				.setInitialDelay(LeanbackChannelWorker.STARTUP_DELAY_MINUTES, TimeUnit.MINUTES)
+				.build()
+		)
 
 		lifecycleScope.launch(Dispatchers.IO) {
 			Timber.i("MainActivity stopped")

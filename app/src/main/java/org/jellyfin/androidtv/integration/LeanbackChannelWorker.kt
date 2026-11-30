@@ -75,6 +75,9 @@ class LeanbackChannelWorker(
 		private const val PERIODIC_UPDATE_REQUEST_NAME = "LeanbackChannelPeriodicUpdateRequest"
 		private const val CHANNEL_STORE_NAME = "leanback_channels"
 
+		// The work fetches items and downloads images, it must not run while the app is starting
+		const val STARTUP_DELAY_MINUTES = 5L
+
 		/**
 		 * Check if the app can use Android TV home screen channels on this device.
 		 */
@@ -87,6 +90,7 @@ class LeanbackChannelWorker(
 				PERIODIC_UPDATE_REQUEST_NAME,
 				ExistingPeriodicWorkPolicy.UPDATE,
 				PeriodicWorkRequestBuilder<LeanbackChannelWorker>(1, TimeUnit.HOURS)
+					.setInitialDelay(STARTUP_DELAY_MINUTES, TimeUnit.MINUTES)
 					.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
 					.build()
 			).await()
