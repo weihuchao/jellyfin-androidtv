@@ -1,5 +1,6 @@
 plugins {
 	alias(libs.plugins.aboutlibraries)
+	alias(libs.plugins.baselineprofile)
 	alias(libs.plugins.android.application)
 	alias(libs.plugins.kotlin.compose)
 	alias(libs.plugins.kotlin.serialization)
@@ -165,6 +166,9 @@ dependencies {
 	implementation(libs.androidx.window)
 	implementation(libs.androidx.cardview)
 	implementation(libs.androidx.startup)
+	implementation(libs.androidx.profileinstaller)
+
+	"baselineProfile"(project(":baselineprofile"))
 	implementation(libs.bundles.androidx.compose)
 	implementation(libs.accompanist.permissions)
 
