@@ -44,11 +44,23 @@ import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest
 import timber.log.Timber
 import kotlin.math.min
 
-fun <T : Any> ItemRowAdapter.setItems(
+suspend fun <T : Any> ItemRowAdapter.setItems(
 	items: Collection<T>,
 	transform: (T, Int) -> BaseRowItem?,
 ) {
 	Timber.i("Creating items from $itemsLoaded existing and ${items.size} new, adapter size is ${size()}")
+
+	// The transform builds one row item per loaded item (image URLs and other string work),
+	// keep it off the main thread.
+	val itemsLoadedBefore = itemsLoaded
+	val mappedItems = withContext(Dispatchers.Default) {
+		items.mapIndexedNotNull { index, item ->
+			transform(item, itemsLoadedBefore + index)
+		}
+	}
+
+	// A parallel retrieve finished while mapping off the main thread, its result is newer
+	if (itemsLoaded != itemsLoadedBefore) return
 
 	val allItems = buildList {
 		// Add current items before loaded items
@@ -57,9 +69,6 @@ fun <T : Any> ItemRowAdapter.setItems(
 		}
 
 		// Add loaded items
-		val mappedItems = items.mapIndexedNotNull { index, item ->
-			transform(item, itemsLoaded + index)
-		}
 		mappedItems.forEach { add(it) }
 
 		// Add current items after loaded items
