@@ -41,6 +41,8 @@ class BackgroundService(
 		// Wait for the selection to settle before loading backgrounds, navigating quickly
 		// must not start a load for every passed item
 		val LOAD_DELAY = 400.milliseconds
+		// Blurred backdrops are loaded at 1/8 of the screen size, scaling up blurs them
+		const val BLURRED_BACKGROUND_SCALE = 8
 	}
 
 	// Async
@@ -57,10 +59,8 @@ class BackgroundService(
 	private var _backgrounds = emptyList<ImageBitmap>()
 	private var _currentIndex = 0
 	private var _currentBackground = MutableStateFlow<ImageBitmap?>(null)
-	private var _blurBackground = MutableStateFlow(false)
 	private var _enabled = MutableStateFlow(true)
 	val currentBackground get() = _currentBackground.asStateFlow()
-	val blurBackground get() = _blurBackground.asStateFlow()
 	val enabled get() = _enabled.asStateFlow()
 
 	/**
@@ -73,12 +73,13 @@ class BackgroundService(
 		if (baseItem == null || backdropBehavior == BackdropBehavior.DISABLED)
 			return clearBackgrounds()
 
-		// Enable blur for backdrops
-		_blurBackground.value = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR
+		// A blurred backdrop gets its blur from a tiny image that is scaled up on display.
+		// That avoids blurring a full screen layer on the GPU on every frame.
+		val scale = if (backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR) BLURRED_BACKGROUND_SCALE else 1
 
 		// Get all backdrop urls, screen sized
 		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
-			.map { it.getUrl(api, maxWidth = displayWidth, maxHeight = displayHeight) }
+			.map { it.getUrl(api, maxWidth = displayWidth / scale, maxHeight = displayHeight / scale) }
 			.toSet()
 
 		loadBackgrounds(backdropUrls)
@@ -96,8 +97,6 @@ class BackgroundService(
 		if (!server.splashscreenEnabled)
 			return clearBackgrounds()
 
-		// Disable blur on splashscreen
-		_blurBackground.value = false
 
 		// Manually grab the backdrop URL
 		val api = jellyfin.createApi(baseUrl = server.address)
