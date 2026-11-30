@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.home
 
 import android.os.Bundle
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import androidx.leanback.app.RowsSupportFragment
@@ -86,6 +87,25 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	// The continue watching row to select on the first display, waiting for its data and the view
 	private var pendingResumeRow: ListRow? = null
 
+	// Actions that pull in the playback stack (core PlaybackManager -> ExoPlayer + MediaSession,
+	// roughly 170ms on weak devices) are deferred until the main queue first goes idle, keeping
+	// them off the cold-start critical path.
+	private var idleInitialized = false
+	private val idlePendingActions = mutableListOf<() -> Unit>()
+
+	private fun runWhenIdle(action: () -> Unit) {
+		if (idleInitialized) return action()
+		idlePendingActions.add(action)
+		if (idlePendingActions.size > 1) return
+		Looper.myQueue().addIdleHandler {
+			idleInitialized = true
+			val actions = idlePendingActions.toList()
+			idlePendingActions.clear()
+			if (isAdded) actions.forEach { it() }
+			false
+		}
+	}
+
 
 	// Special rows
 	private val notificationsRow by lazy { NotificationsHomeFragmentRow(lifecycleScope, notificationsRepository) }
@@ -163,7 +183,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 				// Add rows in order
 				notificationsRow.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
-				nowPlaying.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
+				runWhenIdle { nowPlaying.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>) }
 				for (row in rows) row.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
 
 				// Land on the continue watching row once its data arrived, so its newest item is
@@ -231,7 +251,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 		}
 
 		// Subscribe to Audio messages
-		mediaManager.addAudioEventListener(this)
+		runWhenIdle { mediaManager.addAudioEventListener(this) }
 	}
 
 	override fun onKey(v: View?, keyCode: Int, event: KeyEvent?): Boolean {
@@ -259,7 +279,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 		// Update audio queue
 		Timber.i("Updating audio queue in HomeFragment (onResume)")
-		nowPlaying.update(requireContext(), adapter as MutableObjectAdapter<Row>)
+		runWhenIdle { nowPlaying.update(requireContext(), adapter as MutableObjectAdapter<Row>) }
 	}
 
 	override fun onQueueStatusChanged(hasQueue: Boolean) {

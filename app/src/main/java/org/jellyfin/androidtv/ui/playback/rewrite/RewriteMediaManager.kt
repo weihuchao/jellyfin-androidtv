@@ -30,8 +30,11 @@ import org.jellyfin.sdk.model.api.MediaType
 @Suppress("TooManyFunctions")
 class RewriteMediaManager(
 	private val api: ApiClient,
-	private val playbackManager: PlaybackManager,
+	playbackManagerLazy: Lazy<PlaybackManager>,
 ) : MediaManager {
+	// Lazily create the playback stack (ExoPlayer + MediaSession) on first actual use,
+	// keeping its initialization cost off the cold-start critical path.
+	private val playbackManager: PlaybackManager by playbackManagerLazy
 	override fun hasAudioQueueItems(): Boolean = playbackManager.queue.estimatedSize > 0 && currentAudioItem != null
 
 	override val currentAudioQueueSize: Int
