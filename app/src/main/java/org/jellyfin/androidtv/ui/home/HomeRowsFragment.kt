@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.home
 
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import androidx.leanback.app.RowsSupportFragment
@@ -84,6 +85,10 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	private var currentItem: BaseRowItem? = null
 	private var currentRow: ListRow? = null
 	private var justLoaded = true
+	// The startup resume-point write echoes back as a UserDataChanged websocket message, which
+	// would re-fetch and re-bind every row right in the middle of the first display. A load that
+	// just happened already returns the newest data, so refreshes within this window are dropped.
+	private var lastRowsLoadAt = SystemClock.elapsedRealtime()
 	// The continue watching row to select on the first display, waiting for its data and the view
 	private var pendingResumeRow: ListRow? = null
 
@@ -290,6 +295,14 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	}
 
 	private fun refreshRows(force: Boolean = false, delayed: Boolean = true) {
+		// Only force refreshes (websocket messages) are coalesced; the onResume refresh keeps its
+		// own staleness checks and must stay responsive when returning from playback.
+		if (force) {
+			val now = SystemClock.elapsedRealtime()
+			if (now - lastRowsLoadAt < MIN_REFRESH_INTERVAL_MS) return
+			lastRowsLoadAt = now
+		}
+
 		lifecycleScope.launch(Dispatchers.IO) {
 			if (delayed) delay(1.5.seconds)
 
@@ -359,5 +372,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				backgroundService.setBackground(item.baseItem)
 			}
 		}
+	}
+	private companion object {
+		const val MIN_REFRESH_INTERVAL_MS = 10_000L
 	}
 }
